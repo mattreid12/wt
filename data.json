@@ -808,7 +808,7 @@
   {
     "date": "2026-11-30",
     "weight": 86.95,
-    "steps": null,
+    "steps": 16.7,
     "drinks": 0,
     "fastStart": "12:00",
     "fastEnd": "19:15",
