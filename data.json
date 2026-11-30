@@ -810,7 +810,7 @@
     "weight": 86.95,
     "steps": null,
     "drinks": 0,
-    "fastStart": null,
+    "fastStart": "12:00",
     "fastEnd": null,
     "rp": 62,
     "waist": null,
