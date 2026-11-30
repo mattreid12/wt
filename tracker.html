@@ -551,13 +551,17 @@
 
     <div id="entry-form">
       <div class="form-grid">
-        <div class="form-group">
+        <div class="form-group full">
           <label for="f-date">Date</label>
           <input type="date" id="f-date">
         </div>
         <div class="form-group">
           <label for="f-weight">Weight (kg)</label>
           <input type="number" id="f-weight" step="0.05" inputmode="decimal" placeholder="e.g. 83.5">
+        </div>
+        <div class="form-group">
+          <label for="f-rp">Resting pulse (bpm)</label>
+          <input type="number" id="f-rp" step="1" inputmode="numeric" placeholder="e.g. 58">
         </div>
         <div class="form-group">
           <label for="f-steps">Steps (thousands)</label>
@@ -590,10 +594,6 @@
         <details class="more" id="vitals-details">
           <summary>Vitals <span class="aside">(optional)</span></summary>
           <div class="form-grid collapse">
-            <div class="form-group">
-              <label for="f-rp">Resting pulse (bpm)</label>
-              <input type="number" id="f-rp" step="1" inputmode="numeric" placeholder="e.g. 58">
-            </div>
             <div class="form-group">
               <label for="f-waist">Waist (cm)</label>
               <input type="number" id="f-waist" step="0.5" inputmode="decimal" placeholder="e.g. 91">
@@ -683,7 +683,7 @@
     <div class="sub-title">Top working weight by exercise</div>
     <div class="chips" id="lift-chips"></div>
     <div class="chart-wrap"><canvas id="gym-lift-canvas" class="h180"></canvas><div class="chart-tip"></div></div>
-    <div class="chart-note">Cardio counts segments with explicit minutes (e.g. “15m xt”, “30m tm”, “20m WB”). Weights are the heaviest number logged per exercise in the GEM block (s/r/c/p/l are read as shoulder/row/chest/pec/lat).</div>
+    <div class="chart-note">Cardio counts segments with explicit minutes (e.g. “15m xt”, “30m tm”, “20m WB”) and Wattbike shorthand, summing its blocks (e.g. “WB 5[175]+10/h30+2” = 17 min, “4x[3+2]” = 20). Weights are the heaviest number logged per exercise in the GEM block (s/r/c/p/l are read as shoulder/row/chest/pec/lat).</div>
   </div>
 </div>
 
@@ -1253,6 +1253,46 @@ function stripBrackets(s) {
   return s.replace(/[\[\]]/g, '');
 }
 
+// Minutes in Wattbike shorthand: "+"-separated blocks, each starting with its minutes.
+//   "5[175]+10/h30[300+330]+2"  → 5 + 10 + 2 = 17
+//   "5[185]+4x[3(240)+2]-310k"  → 5 + 4×(3+2) = 25
+// [..] and (..) after a number are watts/notes; anything after the number up to the
+// next top-level "+" (e.g. "/h30", "h15", "/289c") is description. Stops at a top-level ",".
+function wbShorthandMinutes(s) {
+  let i = 0;
+  const skipGroup = () => {
+    let depth = 0;
+    do {
+      if (s[i] === '[' || s[i] === '(') depth++;
+      else if (s[i] === ']' || s[i] === ')') depth--;
+      i++;
+    } while (i < s.length && depth > 0);
+  };
+  const sum = (close) => {
+    let total = 0;
+    for (;;) {
+      while (s[i] === ' ') i++;
+      const m = /^\d+(?:\.\d+)?/.exec(s.slice(i));
+      if (!m) return total;
+      i += m[0].length;
+      let val = Number(m[0]);
+      const rep = /^\s*x\s*\[/.exec(s.slice(i));
+      if (rep) {
+        i += rep[0].length;
+        val *= sum(']');
+        if (s[i] === ']') i++;
+      }
+      total += val;
+      while (i < s.length && s[i] !== '+' && s[i] !== ',' && s[i] !== close) {
+        if (s[i] === '[' || s[i] === '(') skipGroup(); else i++;
+      }
+      if (s[i] !== '+') return total;
+      i++;
+    }
+  };
+  return sum(null);
+}
+
 function parseGym(notes) {
   if (!notes || !/^\s*gym\b/i.test(notes)) return null;
   const out = { location: null, exercises: 0, lifts: {}, cardio: [], cardioMin: 0, cardioKcal: 0 };
@@ -1285,11 +1325,18 @@ function parseGym(notes) {
   // Plain comma split (not bracket-aware) so an unbalanced bracket in the
   // strength block can't swallow the cardio that follows it.
   const body = notes.replace(/^\s*gym\s*(\[[^\]]*\])?\s*-?\s*/i, '');
+  let offset = 0;
   for (const seg of body.split(',')) {
+    const segStart = offset;
+    offset += seg.length + 1;
     const type = (seg.match(/\b(xt|tm|WB)\b/) || [])[1];
     if (!type) continue;
     const mm = seg.match(/(\d+(?:\+\d+)*)\s*m\b/);
-    const minutes = mm ? mm[1].split('+').reduce((a, b) => a + Number(b), 0) : null;
+    let minutes = mm ? mm[1].split('+').reduce((a, b) => a + Number(b), 0) : null;
+    // Wattbike shorthand with no "Nm", e.g. "WB 5[175]+10/h30[300+330]+2".
+    // Parsed from the unsplit body because its brackets can contain commas.
+    const wb = minutes == null && type === 'WB' && seg.match(/\bWB\s+(?=\d)/);
+    if (wb) minutes = wbShorthandMinutes(body.slice(segStart + wb.index + wb[0].length)) || null;
     const kc = (seg.match(/(\d+)c\b/g) || []).map(v => parseInt(v, 10));
     const kcal = kc.length ? Math.max(...kc) : null;
     if (minutes == null && kcal == null) continue;
@@ -1448,7 +1495,7 @@ function populateFor(dateStr) {
   setTimeSelect('f-fast-start', e && e.fastStart);
   setTimeSelect('f-fast-end',   e && e.fastEnd);
   // open Vitals only if this day has any
-  document.getElementById('vitals-details').open = !!(e && (e.rp != null || e.waist != null || e.bps != null || e.bpd != null));
+  document.getElementById('vitals-details').open = !!(e && (e.waist != null || e.bps != null || e.bpd != null));
   _formSnapshot = JSON.stringify(readForm());
   _formOpenedAsToday = dateStr === todayStr();
   updateFormHeading(dateStr);
