@@ -54,6 +54,14 @@
     --c-drink: #ea580c;
     --c-cardio: #0ea5e9;
     --c-lift: #3b82d4;
+    --c-vo2: #0d9488;
+    --c-hunt: #db2777;
+    --c-rhr: #e11d48;
+    --c-rhr-dot: rgba(225, 29, 72, 0.4);
+    --c-load: rgba(14, 165, 233, 0.6);
+    --c-acwr: #7c3aed;
+    --c-sleep: #4f46e5;
+    --c-sleep-score: #d97706;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -93,6 +101,14 @@
       --c-drink: #fb923c;
       --c-cardio: #38bdf8;
       --c-lift: #5b9be6;
+      --c-vo2: #2dd4bf;
+      --c-hunt: #f472b6;
+      --c-rhr: #fb7185;
+      --c-rhr-dot: rgba(251, 113, 133, 0.45);
+      --c-load: rgba(56, 189, 248, 0.55);
+      --c-acwr: #a78bfa;
+      --c-sleep: #818cf8;
+      --c-sleep-score: #fbbf24;
     }
   }
 
@@ -377,6 +393,10 @@
   .mini-stats div { background: var(--bg); border-radius: 8px; padding: 0.5rem 0.7rem; }
   .mini-stats .v { font-size: 18px; font-weight: 700; }
   .mini-stats .l { font-size: 11px; color: var(--muted); }
+  .mini-stats .v.good { color: var(--green); }
+  .mini-stats .v.warn { color: var(--amber); }
+  .mini-stats .v.bad  { color: var(--red); }
+  .mini-stats .v small { font-size: 12px; font-weight: 500; color: var(--muted); }
 
   /* ── Tables ── */
   .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -586,6 +606,8 @@
           <span class="right" id="fast-window-text"></span>
         </div>
 
+        <div class="fast-display" id="sleep-display" style="display:none;"></div>
+
         <div class="form-group full">
           <label for="f-notes">Notes (gym workout, events, etc.)</label>
           <textarea id="f-notes" placeholder="e.g. Gym - 5m xt wu, 5xGEM [shoulder:30[WT9], chest:55[WW8]…]"></textarea>
@@ -665,6 +687,46 @@
       <div class="legend-item"><div class="legend-line" style="border-color:var(--c-steps-avg)"></div> 7-day avg</div>
       <div class="legend-item"><div class="legend-line dashed" style="border-color:var(--c-threshold)"></div> <span id="steps-target-label">Target</span></div>
     </div>
+  </div>
+
+  <div class="card health-card" style="display:none;">
+    <div class="card-title">Cardio fitness <span class="aside">from Google resting pulse</span></div>
+    <div class="mini-stats" id="fitness-stats"></div>
+    <div class="sub-title">VO₂ max estimate (mL/kg/min)</div>
+    <div class="chart-wrap"><canvas id="vo2-canvas" class="h180"></canvas><div class="chart-tip"></div></div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-line" style="border-color:var(--c-vo2);border-top-width:3px"></div> Uth: 15.3 × HRmax ÷ 7-day low RHR</div>
+      <div class="legend-item"><div class="legend-line dashed" style="border-color:var(--c-hunt)"></div> HUNT: age, waist, RHR, activity</div>
+    </div>
+    <div class="sub-title">Resting pulse (bpm)</div>
+    <div class="chart-wrap"><canvas id="rhr-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-rhr-dot)"></div> Daily</div>
+      <div class="legend-item"><div class="legend-line" style="border-color:var(--c-rhr)"></div> 7-day 25th percentile (used for VO₂)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-gym)"></div> Gym day</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-drink)"></div> Drinks</div>
+    </div>
+    <div class="chart-note" id="fitness-note"></div>
+  </div>
+
+  <div class="card health-card" style="display:none;">
+    <div class="card-title">Training load <span class="aside">heart-rate zones, complete days only</span></div>
+    <div class="mini-stats" id="load-stats"></div>
+    <div class="sub-title">Daily load (zone-weighted minutes)</div>
+    <div class="chart-wrap"><canvas id="load-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
+    <div class="sub-title">Acute : chronic ratio (last 7 days ÷ 28-day weekly average)</div>
+    <div class="chart-wrap"><canvas id="acwr-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
+    <div class="chart-note" id="load-note"></div>
+  </div>
+
+  <div class="card health-card" style="display:none;">
+    <div class="card-title">Sleep <span class="aside">by wake-up date</span></div>
+    <div class="mini-stats" id="sleep-stats"></div>
+    <div class="sub-title">Time asleep (hours)</div>
+    <div class="chart-wrap"><canvas id="sleep-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
+    <div class="sub-title">Sleep score</div>
+    <div class="chart-wrap"><canvas id="sleep-score-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
+    <div class="chart-note">Score out of 100: duration 50 (full marks at 7h 30m asleep) + deep &amp; REM 30 (full marks at 40% of sleep) + efficiency 20 (asleep ÷ asleep + awake). Split nights are combined.</div>
   </div>
 
   <div class="card">
@@ -820,6 +882,58 @@
       <button class="btn btn-primary" id="btn-save-settings">Save &amp; connect</button>
       <button class="btn btn-ghost" id="btn-test-connection">Test connection</button>
       <span id="settings-status" class="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Google health data <span class="aside">optional</span></div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:1rem;line-height:1.7;">
+      Reads <code>history.json</code> and <code>health.json</code> (read-only) from the separate repo your sync job writes.
+      The token above must also have <code>Contents: read</code> on that repo.
+      These details and your profile are saved in this browser only — never in the tracker's data repo.
+    </p>
+    <div class="form-grid collapse">
+      <div class="form-group">
+        <label for="h-repo">Health repo (owner/name)</label>
+        <input type="text" id="h-repo" placeholder="e.g. mattreid12/health-sync" autocapitalize="off" autocorrect="off">
+      </div>
+      <div class="form-group">
+        <label for="h-branch">Branch</label>
+        <input type="text" id="h-branch" placeholder="main" autocapitalize="off" autocorrect="off">
+      </div>
+      <div class="form-group">
+        <label for="h-birth">Date of birth</label>
+        <input type="date" id="h-birth">
+      </div>
+      <div class="form-group">
+        <label for="h-sex">Sex (for the HUNT formula)</label>
+        <select id="h-sex"><option value="M">Male</option><option value="F">Female</option></select>
+      </div>
+      <div class="form-group">
+        <label for="h-hrmax">Max heart rate (bpm)</label>
+        <input type="number" id="h-hrmax" step="1" inputmode="numeric" placeholder="195">
+      </div>
+      <div class="form-group">
+        <label for="h-uth">Uth factor</label>
+        <input type="number" id="h-uth" step="0.1" inputmode="decimal" placeholder="15.3">
+      </div>
+      <div class="form-group">
+        <label for="h-w-mod">Load weight: moderate zone</label>
+        <input type="number" id="h-w-mod" step="0.1" inputmode="decimal" placeholder="1.0">
+      </div>
+      <div class="form-group">
+        <label for="h-w-vig">Load weight: vigorous zone</label>
+        <input type="number" id="h-w-vig" step="0.1" inputmode="decimal" placeholder="2.0">
+      </div>
+      <div class="form-group">
+        <label for="h-w-peak">Load weight: peak zone</label>
+        <input type="number" id="h-w-peak" step="0.1" inputmode="decimal" placeholder="3.5">
+      </div>
+    </div>
+    <div class="chart-note">Max heart rate only affects the Uth estimate. Zone minutes use Google's own heart-rate zones.</div>
+    <div class="form-actions">
+      <button class="btn btn-primary" id="btn-save-health">Save &amp; load</button>
+      <span id="health-status" class="status"></span>
     </div>
   </div>
 
@@ -1134,6 +1248,266 @@ async function saveTargetsData(t) {
 }
 
 // ═══════════════════════════════════════════════════
+//  GOOGLE HEALTH DATA — read-only, from a separate (private) repo written by the sync job.
+//  Settings and profile live in this browser only; nothing here is written to data.json.
+// ═══════════════════════════════════════════════════
+
+const HEALTH_SETTINGS_KEY = 'wt26_health_settings';
+const HEALTH_CACHE_KEY    = 'wt26_health';
+const HEALTH_DEFAULTS = {
+  repo: '', branch: 'main', birthDate: '', sex: 'M', hrMax: 195, uth: 15.3,
+  weights: { MODERATE: 1.0, VIGOROUS: 2.0, PEAK: 3.5 },
+};
+const SLEEP_TARGET_MIN = 450;   // 7h 30m
+
+function loadHealthSettings() {
+  const s = readJSON(HEALTH_SETTINGS_KEY, {});
+  return { ...HEALTH_DEFAULTS, ...s, weights: { ...HEALTH_DEFAULTS.weights, ...(s.weights || {}) } };
+}
+function healthEnabled() {
+  const h = loadHealthSettings();
+  return /^[^/\s]+\/[^/\s]+$/.test(h.repo || '') && !!loadSettings().pat;
+}
+
+let _health = null;        // { days: { 'YYYY-MM-DD': {...} }, updated, fetched }
+let _healthError = null;
+function loadHealth() {
+  if (!_health) _health = readJSON(HEALTH_CACHE_KEY, null);
+  return _health && _health.days ? _health : null;
+}
+function healthDay(date) { const H = loadHealth(); return (H && H.days[date]) || {}; }
+
+async function ghGetRaw(repoFull, branch, file) {
+  const url = `https://api.github.com/repos/${repoFull}/contents/${file}?ref=${encodeURIComponent(branch || 'main')}`;
+  // raw media type: works past the 1 MB limit of the base64 JSON response
+  const res = await fetch(url, { headers: { ...ghHeaders(), Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GitHub GET ${repoFull}/${file}: ${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+async function loadHealthAsync() {
+  if (!healthEnabled()) return loadHealth();
+  const h = loadHealthSettings();
+  try {
+    const [hist, recent] = await Promise.all([
+      ghGetRaw(h.repo, h.branch, 'history.json'),
+      ghGetRaw(h.repo, h.branch, 'health.json'),
+    ]);
+    if (!hist && !recent) throw new Error(`no history.json or health.json in ${h.repo}`);
+    _health = normaliseHealth(hist, recent);
+    writeJSON(HEALTH_CACHE_KEY, _health);
+    _healthError = null;
+  } catch (e) {
+    console.warn('Could not load Google health data, using cache:', e.message);
+    _healthError = e.message;
+  }
+  return loadHealth();
+}
+
+// ISO timestamp (UTC) → local date and HH:MM
+function utcToLocal(iso) {
+  const d = new Date(iso);
+  return { date: isoLocal(d), time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()) };
+}
+
+function metricByDate(file, name, dateOf) {
+  const out = new Map();
+  for (const r of (file && file.metrics && file.metrics[name]) || []) {
+    const d = dateOf(r);
+    if (d) out.set(d, r);
+  }
+  return out;
+}
+// health.json (recent) overwrites history.json on the same date
+function mergeMetric(hist, recent, name, dateOf) {
+  return new Map([...metricByDate(hist, name, dateOf), ...metricByDate(recent, name, dateOf)]);
+}
+function rhrDateOf(r) {
+  const d = r.dailyRestingHeartRate && r.dailyRestingHeartRate.date;
+  return d ? `${d.year}-${pad2(d.month)}-${pad2(d.day)}` : null;
+}
+
+// Sleep segments grouped by local wake-up date, so split nights merge
+function sleepByWakeDate(file) {
+  const out = new Map();
+  for (const seg of (file && file.metrics && file.metrics.sleep) || []) {
+    if (!seg.start || !seg.end) continue;
+    const date = utcToLocal(seg.end).date;
+    if (!out.has(date)) out.set(date, []);
+    out.get(date).push(seg);
+  }
+  return out;
+}
+
+function sleepScore(asleep, deepRem, awake) {
+  if (!(asleep > 0)) return null;
+  const duration    = Math.min(50, asleep / SLEEP_TARGET_MIN * 50);
+  const restorative = Math.min(30, deepRem / asleep / 0.40 * 30);
+  const efficiency  = Math.min(20, asleep / (asleep + awake) * 20);
+  return Math.round(duration + restorative + efficiency);
+}
+
+function summariseSleep(segs) {
+  segs = [...segs].sort((a, b) => new Date(a.start) - new Date(b.start));
+  const m = { AWAKE: 0, LIGHT: 0, DEEP: 0, REM: 0, OTHER: 0 };
+  for (const seg of segs) for (const st of seg.stages || []) {
+    const v = Number(st.minutes) || 0;
+    if (st.type in m) m[st.type] += v; else m.OTHER += v;   // unknown stage types count as asleep
+  }
+  const asleep = m.LIGHT + m.DEEP + m.REM + m.OTHER;
+  const first = utcToLocal(segs[0].start);
+  const last = segs.reduce((a, b) => new Date(b.end) > new Date(a.end) ? b : a);
+  return {
+    start: first.time, end: utcToLocal(last.end).time, segments: segs.length,
+    asleepMin: asleep, awakeMin: m.AWAKE, deepMin: m.DEEP, remMin: m.REM, lightMin: m.LIGHT,
+    score: sleepScore(asleep, m.DEEP + m.REM, m.AWAKE),
+  };
+}
+
+function normaliseHealth(hist, recent) {
+  const days = {};
+  const day = d => days[d] || (days[d] = {});
+  for (const [d, r] of mergeMetric(hist, recent, 'daily-resting-heart-rate', rhrDateOf)) {
+    const x = r.dailyRestingHeartRate;
+    const bpm = parseInt(x.beatsPerMinute, 10);
+    if (!isFinite(bpm)) continue;
+    day(d).rhr = bpm;
+    day(d).rhrMethod = (x.dailyRestingHeartRateMetadata || {}).calculationMethod || null;
+  }
+  for (const [d, r] of mergeMetric(hist, recent, 'steps', r => r.date)) {
+    const n = Number(r.steps && r.steps.countSum);
+    if (isFinite(n)) day(d).steps = Math.round(n / 10) / 100;   // thousands, like the tracker
+  }
+  for (const [d, r] of mergeMetric(hist, recent, 'time-in-heart-rate-zone', r => r.date)) {
+    const z = { LIGHT: 0, MODERATE: 0, VIGOROUS: 0, PEAK: 0 };
+    for (const x of (r.timeInHeartRateZone && r.timeInHeartRateZone.timeInHeartRateZones) || []) {
+      if (x.heartRateZone in z) z[x.heartRateZone] += (parseInt(String(x.duration).replace(/s$/, ''), 10) || 0) / 60;
+    }
+    day(d).zones = z;
+  }
+  const sleep = new Map([...sleepByWakeDate(hist), ...sleepByWakeDate(recent)]);
+  for (const [d, segs] of sleep) day(d).sleep = summariseSleep(segs);
+  return { days, updated: (recent && recent.updated_at_utc) || null, fetched: Date.now() };
+}
+
+// Fill blank resting pulse / steps on tracker entries from Google (typed values always win).
+// Today's step count is partial, so it's never used.
+function withHealth(entries) {
+  const H = loadHealth();
+  if (!H) return entries;
+  const today = todayStr();
+  return entries.map(e => {
+    const d = H.days[e.date];
+    if (!d) return e;
+    const o = { ...e };
+    if (o.rp == null && d.rhr != null) { o.rp = d.rhr; o.rpSrc = 'google'; }
+    if (o.steps == null && d.steps != null && e.date < today) { o.steps = d.steps; o.stepsSrc = 'google'; }
+    return o;
+  });
+}
+
+// ── Fitness, load and sleep series ──
+
+// Nes et al. 2011 (HUNT Study, Norway): non-exercise VO2peak model. Coefficients for
+// age (years), waist circumference (cm), resting HR (bpm) and the HUNT physical-activity index.
+const HUNT_MODEL = {
+  M: { k: 100.27, age: 0.296, waist: 0.369, rhr: 0.155, pa: 0.226 },
+  F: { k: 74.736, age: 0.247, waist: 0.259, rhr: 0.114, pa: 0.198 },
+};
+
+// HUNT activity index (frequency × intensity × duration, 0–15), derived from the last 28 days of
+// zone minutes instead of the questionnaire. A "session" is a day with ≥15 min vigorous + peak.
+function paIndex(rows) {
+  const days = rows.filter(r => r.zones);
+  if (days.length < 14) return null;
+  const sessions = days.filter(r => r.zones.VIGOROUS + r.zones.PEAK >= 15);
+  const perWeek = sessions.length / days.length * 7;
+  const freq = perWeek < 0.5 ? 0 : perWeek < 1 ? 0.5 : perWeek < 2 ? 1 : perWeek < 4 ? 2.5 : 5;
+  if (!sessions.length) return { index: 0, perWeek, freq, intensity: null, duration: null };
+  const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  const intensity = median(sessions.map(r => r.zones.PEAK)) >= 10 ? 3 : 2;   // 3 = close to exhaustion, 2 = sweaty / out of breath
+  const mins = median(sessions.map(r => r.zones.MODERATE + r.zones.VIGOROUS + r.zones.PEAK));
+  const duration = mins < 15 ? 0.1 : mins < 30 ? 0.38 : mins <= 60 ? 0.75 : 1.0;
+  return { index: freq * intensity * duration, perWeek, freq, intensity, duration };
+}
+
+function ageOn(birth, date) {
+  if (!birth) return null;
+  return (dayNum(date) - dayNum(birth)) / 365.2425;
+}
+
+function computeFitness() {
+  const H = loadHealth();
+  if (!H) return null;
+  const dates = Object.keys(H.days).sort();
+  if (!dates.length) return null;
+  const hs = loadHealthSettings();
+  const w = hs.weights;
+  const today = todayStr();
+  const model = HUNT_MODEL[hs.sex] || HUNT_MODEL.M;
+
+  // latest typed waist on or before each date (carried forward up to 90 days)
+  const waists = loadEntries().filter(e => e.waist != null).map(e => ({ x: dayNum(e.date), v: e.waist }));
+
+  const rows = [];
+  for (let x = dayNum(dates[0]), x1 = dayNum(dates[dates.length - 1]); x <= x1; x++) {
+    const date = fromDayNum(x), d = H.days[date] || {};
+    const partial = date >= today;            // today's activity totals are still accumulating
+    const z = d.zones || null;
+    rows.push({
+      x, date, partial, zones: z, rhr: d.rhr ?? null, rhrMethod: d.rhrMethod || null,
+      steps: d.steps ?? null, sleep: d.sleep || null,
+      load: z && !partial ? z.MODERATE * w.MODERATE + z.VIGOROUS * w.VIGOROUS + z.PEAK * w.PEAK : null,
+    });
+  }
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    // Metric A: Uth ratio on the 25th percentile of the last 7 days' resting HR
+    const win = rows.slice(Math.max(0, i - 6), i + 1).map(o => o.rhr).filter(v => v != null).sort((a, b) => a - b);
+    r.rhrP25 = win.length >= 3 ? win[Math.floor(win.length * 0.25)] : null;
+    r.uth = r.rhrP25 ? Math.round(hs.uth * hs.hrMax / r.rhrP25 * 10) / 10 : null;
+
+    // Metrics B/C on complete days only (missing days count as 0 load)
+    if (!r.partial) {
+      const sum = (from) => rows.slice(Math.max(0, from), i + 1).reduce((a, o) => a + (o.load || 0), 0);
+      r.acute = sum(i - 6);
+      const n = Math.min(28, i + 1);
+      r.chronic = n >= 14 ? sum(i - n + 1) / n * 7 : null;
+      r.acwr = r.chronic ? r.acute / r.chronic : null;
+      r.pa = paIndex(rows.slice(Math.max(0, i - 27), i + 1));
+    } else if (i > 0) {
+      r.pa = rows[i - 1].pa;   // today: carry yesterday's activity index
+    }
+
+    // HUNT estimate (needs date of birth, a waist measurement and the activity index)
+    const age = ageOn(hs.birthDate, r.date);
+    let waist = null;
+    for (const wv of waists) if (wv.x <= r.x && r.x - wv.x <= 90) waist = wv.v;
+    r.waist = waist;
+    r.hunt = age != null && waist != null && r.rhrP25 && r.pa
+      ? Math.round((model.k - model.age * age - model.waist * waist - model.rhr * r.rhrP25 + model.pa * r.pa.index) * 10) / 10
+      : null;
+  }
+  return { rows, byDate: Object.fromEntries(rows.map(r => [r.date, r])), updated: H.updated, hs };
+}
+
+function acwrStatus(v) {
+  if (v == null) return null;
+  if (v < 0.8)  return { label: 'Lighter than usual', cls: 'warn', note: 'recovery or detraining' };
+  if (v <= 1.3) return { label: 'Optimal', cls: 'good', note: 'steady conditioning' };
+  if (v <= 1.5) return { label: 'Ramping up', cls: 'warn', note: 'more than usual — watch recovery' };
+  return { label: 'High fatigue risk', cls: 'bad', note: 'temporary resting-pulse bumps are expected' };
+}
+
+function agoText(iso) {
+  if (!iso) return null;
+  const h = (Date.now() - new Date(iso).getTime()) / 3600000;
+  return h < 1 ? 'under an hour ago' : h < 36 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)} days ago`;
+}
+
+// ═══════════════════════════════════════════════════
 //  DERIVED CALCULATIONS
 // ═══════════════════════════════════════════════════
 
@@ -1159,7 +1533,7 @@ function eatingWindow(start, end) {
 // All rolling figures use calendar windows (the 7 days ending on the entry's date),
 // so gaps in logging don't stretch a "7-day" figure over weeks.
 function enrich(entries) {
-  const sorted = [...entries].sort(byDate);
+  const sorted = withHealth([...entries]).sort(byDate);
   const map = Object.fromEntries(sorted.map(e => [e.date, e]));
   const xs = sorted.map(e => dayNum(e.date));
   return sorted.map((e, i) => {
@@ -1500,6 +1874,8 @@ function populateFor(dateStr) {
   _formOpenedAsToday = dateStr === todayStr();
   updateFormHeading(dateStr);
   updateFastDisplay();
+  updateSleepDisplay(dateStr);
+  updateHealthPlaceholders(dateStr);
   setFormStatus('');
 }
 
@@ -1688,7 +2064,7 @@ function renderStats() {
     <div class="stat-box ${stepsClass}">
       <div class="label">Steps (k)</div>
       <div class="value">${fx(last.steps, 1)}</div>
-      <div class="sub">target ${tgt.steps}k</div>
+      <div class="sub">${last.stepsSrc === 'google' ? 'from Google · ' : ''}target ${tgt.steps}k</div>
     </div>
     <div class="stat-box ${unitsClass}">
       <div class="label">Units (7d)</div>
@@ -1698,7 +2074,7 @@ function renderStats() {
     <div class="stat-box ${rpClass}">
       <div class="label">Rest pulse</div>
       <div class="value">${last.rp != null ? last.rp : '—'}</div>
-      <div class="sub">${tgt.rp != null ? 'target ≤' + tgt.rp : 'bpm'}</div>
+      <div class="sub">${last.rpSrc === 'google' ? 'from Google' : tgt.rp != null ? 'target ≤' + tgt.rp : 'bpm'}</div>
     </div>
   `;
 }
@@ -1813,6 +2189,7 @@ function paintChart(id, hoverX) {
   const yp = (yMax - yMin) * 0.06;
   let yLo = yMin - yp, yHi = yMax + yp;
   if (cfg.zeroBase && yMin >= 0) yLo = 0;
+  if (cfg.yCap != null) yHi = Math.min(yHi, cfg.yCap);
   // round the axis to "nice" ticks (1, 2, 2.5, 5 × 10ⁿ)
   let yStep = niceStep((yHi - yLo) / 4);
   if (cfg.yDec === 0) yStep = Math.max(1, Math.round(yStep));
@@ -1898,6 +2275,7 @@ function paintChart(id, hoverX) {
     ctx.lineJoin = 'round';
     ctx.setLineDash(s.dash || []);
     ctx.beginPath();
+    if (s.noLine) ctx.strokeStyle = 'transparent';
     let prev = null;
     for (const p of s.points) {
       if (p.y == null) { prev = null; continue; }
@@ -2008,6 +2386,7 @@ function renderCharts() {
   drawStepsChart(data);
   drawAlcoholChart(data);
   drawGymCharts(data);
+  drawHealthCharts(all);
 }
 
 function drawWeightChart(all, data) {
@@ -2195,6 +2574,192 @@ function drawGymCharts(data) {
 // ═══════════════════════════════════════════════════
 //  HISTORY PAGE
 // ═══════════════════════════════════════════════════
+
+// ── Google health charts (Cardio fitness, Training load, Sleep) ──
+
+function drawHealthCharts(entries) {
+  const F = computeFitness();
+  document.querySelectorAll('.health-card').forEach(c => { c.style.display = F ? '' : 'none'; });
+  if (!F) return;
+  const cut = chartRange === 0 ? -Infinity : dayNum(todayStr()) - chartRange;
+  const rows = F.rows.filter(r => r.x > cut);
+  if (!rows.length) return;
+  const xMin = rows[0].x, xMax = rows[rows.length - 1].x;
+  const byX = Object.fromEntries(rows.map(r => [r.x, r]));
+  const entryByX = Object.fromEntries(entries.map(e => [e.x, e]));
+  drawFitness(F, rows, byX, entryByX, xMin, xMax);
+  drawLoad(F, rows, byX, xMin, xMax);
+  drawSleep(rows, byX, xMin, xMax);
+}
+
+function drawFitness(F, rows, byX, entryByX, xMin, xMax) {
+  const all = F.rows;
+  const last = [...all].reverse().find(r => r.uth != null);
+  const prev = last && F.byDate[addDays(last.date, -14)];
+  const lastHunt = [...all].reverse().find(r => r.hunt != null);
+  const prevHunt = lastHunt && F.byDate[addDays(lastHunt.date, -14)];
+  const hs = F.hs;
+  let huntHtml;
+  if (lastHunt) {
+    huntHtml = `${fx(lastHunt.hunt, 1)}${prevHunt && prevHunt.hunt != null ? ` <small>${signed(lastHunt.hunt - prevHunt.hunt, 1)}</small>` : ''}`;
+  } else {
+    huntHtml = '—';
+  }
+  const huntMissing = !hs.birthDate ? 'add date of birth in Settings'
+    : !all.some(r => r.waist != null) ? 'log waist in Vitals to enable' : null;
+  document.getElementById('fitness-stats').innerHTML = `
+    <div><div class="v">${last ? fx(last.uth, 1) : '—'}${last && prev && prev.uth != null ? ` <small>${signed(last.uth - prev.uth, 1)}</small>` : ''}</div><div class="l">VO₂ max (Uth)${last && prev && prev.uth != null ? ' · change in 14d' : ''}</div></div>
+    <div><div class="v">${huntHtml}</div><div class="l">VO₂ max (HUNT)${huntMissing ? ' · ' + huntMissing : lastHunt && prevHunt && prevHunt.hunt != null ? ' · change in 14d' : ''}</div></div>
+    <div><div class="v">${last ? last.rhrP25 : '—'} <small>bpm</small></div><div class="l">7-day low resting pulse</div></div>`;
+
+  const ago = agoText(F.updated);
+  const stale = F.updated && Date.now() - new Date(F.updated).getTime() > 36 * 3600000;
+  const pa = last && (last.pa || (F.byDate[addDays(last.date, -1)] || {}).pa);
+  document.getElementById('fitness-note').innerHTML =
+    `Uth uses your max heart rate of ${hs.hrMax} bpm; each 1 bpm of resting pulse moves it by about 0.7. ` +
+    `HUNT adds age, waist and an activity score from the last 28 days of heart-rate zones` +
+    (pa ? ` (currently ${fx(pa.perWeek, 1)} hard sessions/week → index ${fx(pa.index, 1)} of 15)` : '') + '. ' +
+    'Both are estimates: watch the trend more than the number. ' +
+    (ago ? `<span style="color:${stale ? 'var(--red)' : 'inherit'}">Google data updated ${ago}${stale ? ' — check the sync job' : ''}.</span>` : '') +
+    (_healthError ? ` <span style="color:var(--red)">Last refresh failed: ${escHtml(_healthError)}</span>` : '');
+
+  const tip = x => {
+    const r = byX[x]; if (!r) return null;
+    return `<b>${fmtDate(r.date)}</b>` + tipRow('Uth', r.uth != null ? fx(r.uth, 1) : null) +
+      tipRow('HUNT', r.hunt != null ? fx(r.hunt, 1) : null) +
+      tipRow('RHR', r.rhr != null ? r.rhr + ' bpm' + (r.rhrMethod === 'ONLY_WITH_AWAKE_DATA' ? ' (awake only)' : '') : '—') +
+      tipRow('7-day low', r.rhrP25 != null ? r.rhrP25 + ' bpm' : null) +
+      tipRow('Waist', r.hunt != null ? r.waist + ' cm' : null);
+  };
+  renderChart('vo2-canvas', {
+    xMin, xMax, xPad: 0.6, yDec: 1,
+    series: [
+      { points: rows.map(r => ({ x: r.x, y: r.hunt })), color: css('--c-hunt'), width: 1.75, dash: [5, 4] },
+      { points: rows.map(r => ({ x: r.x, y: r.uth })), color: css('--c-vo2'), width: 2.5 },
+    ],
+    tooltip: tip,
+  });
+  const markers = [];
+  for (const r of rows) {
+    const e = entryByX[r.x];
+    if (e && e.gym) markers.push({ x: r.x, row: 0, color: css('--c-gym') });
+    if (e && e.drinks > 0) markers.push({ x: r.x, row: 1, color: css('--c-drink') });
+  }
+  renderChart('rhr-canvas', {
+    xMin, xMax, xPad: 0.6, yDec: 0,
+    yMin: Math.min(...rows.filter(r => r.rhr != null).map(r => r.rhr)) - 2,
+    series: [
+      { points: rows.map(r => ({ x: r.x, y: r.rhr })), color: css('--c-rhr-dot'), noLine: true, dots: 'always', dotSize: 3 },
+      { points: rows.map(r => ({ x: r.x, y: r.rhrP25 })), color: css('--c-rhr'), width: 2 },
+    ],
+    markers,
+    tooltip: x => {
+      const r = byX[x]; if (!r) return null;
+      const e = entryByX[x];
+      return `<b>${fmtDate(r.date)}</b>` + tipRow('Resting pulse', r.rhr != null ? r.rhr + ' bpm' : '—') +
+        tipRow('7-day low', r.rhrP25 != null ? r.rhrP25 + ' bpm' : null) +
+        tipRow('Load', r.load != null ? Math.round(r.load) : null) +
+        (e && e.gym ? tipRow('Gym', '✓') : '') + (e && e.drinks ? tipRow('Drinks', e.drinks) : '') +
+        tipRow('Sleep', r.sleep ? fmtHours(r.sleep.asleepMin / 60) : null);
+    },
+  });
+}
+
+function drawLoad(F, rows, byX, xMin, xMax) {
+  const lastFull = [...F.rows].reverse().find(r => !r.partial && r.acute != null);
+  const st = lastFull && acwrStatus(lastFull.acwr);
+  document.getElementById('load-stats').innerHTML = `
+    <div><div class="v ${st ? st.cls : ''}">${lastFull && lastFull.acwr != null ? fx(lastFull.acwr, 2) : '—'}</div><div class="l">${st ? st.label + ' · ' + st.note : 'Load ratio (needs 14 days)'}</div></div>
+    <div><div class="v">${lastFull ? Math.round(lastFull.acute) : '—'}</div><div class="l">Load, last 7 days</div></div>
+    <div><div class="v">${lastFull && lastFull.chronic != null ? Math.round(lastFull.chronic) : '—'}</div><div class="l">Weekly average, last 28 days</div></div>`;
+  const w = F.hs.weights;
+  document.getElementById('load-note').textContent =
+    `Load = moderate min × ${w.MODERATE} + vigorous × ${w.VIGOROUS} + peak × ${w.PEAK} (light ignored). ` +
+    `Up to ${lastFull ? fmtShort(lastFull.date) : 'yesterday'}; today is left out until it's complete. ` +
+    'Bands: below 0.8 lighter than usual · 0.8–1.3 optimal · 1.3–1.5 ramping up · above 1.5 high fatigue risk. ' +
+    'With 2–3 hard sessions a week, the ratio moves noticeably depending on how many fall in the last 7 days.';
+
+  const full = rows.filter(r => !r.partial);
+  renderChart('load-canvas', {
+    xMin, xMax, xPad: 0.6, zeroBase: true, yMin: 0, yDec: 0,
+    series: [{ type: 'bar', points: full.map(r => ({ x: r.x, y: r.load })), color: css('--c-load'), barWidth: 0.65 }],
+    tooltip: x => {
+      const r = byX[x]; if (!r) return null;
+      if (r.partial) return `<b>${fmtDate(r.date)}</b>` + tipRow('Load', 'day not complete');
+      const z = r.zones;
+      return `<b>${fmtDate(r.date)}</b>` + tipRow('Load', r.load != null ? Math.round(r.load) : 'no data') +
+        (z ? tipRow('Moderate', Math.round(z.MODERATE) + ' min') + tipRow('Vigorous', Math.round(z.VIGOROUS) + ' min') + tipRow('Peak', Math.round(z.PEAK) + ' min') : '');
+    },
+  });
+  renderChart('acwr-canvas', {
+    xMin, xMax, xPad: 0.6, yDec: 1, yMin: 0.6, yMax: 1.4,
+    thresholds: [
+      { y: 0.8, color: css('--c-threshold') },
+      { y: 1.3, color: css('--c-threshold') },
+      { y: 1.5, color: css('--c-target') },
+    ],
+    series: [{ points: full.map(r => ({ x: r.x, y: r.acwr })), color: css('--c-acwr'), width: 2 }],
+    tooltip: x => {
+      const r = byX[x]; if (!r || r.acwr == null) return null;
+      const s = acwrStatus(r.acwr);
+      return `<b>${fmtDate(r.date)}</b>` + tipRow('Ratio', fx(r.acwr, 2)) + tipRow('Status', s.label) +
+        tipRow('7-day load', Math.round(r.acute)) + tipRow('28-day weekly avg', Math.round(r.chronic));
+    },
+  });
+}
+
+function drawSleep(rows, byX, xMin, xMax) {
+  const nights = rows.filter(r => r.sleep);
+  const last = nights[nights.length - 1];
+  const wk = nights.filter(r => last && r.x > last.x - 7);
+  const avg = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const avgMin = avg(wk.map(r => r.sleep.asleepMin));
+  const avgScore = avg(wk.map(r => r.sleep.score).filter(v => v != null));
+  const cls = v => v == null ? '' : v >= 80 ? 'good' : v >= 65 ? 'warn' : 'bad';
+  document.getElementById('sleep-stats').innerHTML = `
+    <div><div class="v ${cls(last && last.sleep.score)}">${last ? last.sleep.score ?? '—' : '—'}</div><div class="l">${last ? 'Score · ' + fmtShort(last.date) : 'Last night'}</div></div>
+    <div><div class="v">${last ? fmtHours(last.sleep.asleepMin / 60) : '—'}</div><div class="l">${last ? `Asleep · ${last.sleep.start} → ${last.sleep.end}` : 'Asleep'}</div></div>
+    <div><div class="v ${cls(avgScore)}">${avgScore != null ? Math.round(avgScore) : '—'} <small>${avgMin != null ? fmtHours(avgMin / 60) : ''}</small></div><div class="l">7-night average</div></div>`;
+  if (!nights.length) { clearChart('sleep-canvas', 'No sleep data in this range'); clearChart('sleep-score-canvas', ''); return; }
+  const tip = x => {
+    const r = byX[x]; if (!r || !r.sleep) return null;
+    const s = r.sleep;
+    return `<b>${fmtDate(r.date)}</b>` + tipRow('Score', s.score) + tipRow('In bed', `${s.start} → ${s.end}`) +
+      tipRow('Asleep', fmtHours(s.asleepMin / 60)) + tipRow('Deep', s.deepMin + ' min') + tipRow('REM', s.remMin + ' min') +
+      tipRow('Awake', s.awakeMin + ' min') + (s.segments > 1 ? tipRow('Segments', s.segments) : '');
+  };
+  renderChart('sleep-canvas', {
+    xMin, xMax, xPad: 0.6, zeroBase: true, yMin: 0, yDec: 0,
+    thresholds: [{ y: SLEEP_TARGET_MIN / 60, color: css('--c-threshold') }],
+    series: [{ type: 'bar', points: nights.map(r => ({ x: r.x, y: r.sleep.asleepMin / 60 })), color: css('--c-sleep'), barWidth: 0.65 }],
+    tooltip: tip,
+  });
+  renderChart('sleep-score-canvas', {
+    xMin, xMax, xPad: 0.6, yDec: 0, yMax: 100, yCap: 100,
+    series: [{ points: nights.map(r => ({ x: r.x, y: r.sleep.score })), color: css('--c-sleep-score'), width: 2, dots: true, maxGap: 2 }],
+    tooltip: tip,
+  });
+}
+
+// "🌙 7h 12m asleep · 22:35 → 07:03 · score 78" on the entry form
+function updateSleepDisplay(dateStr) {
+  const el = document.getElementById('sleep-display');
+  const s = healthDay(dateStr).sleep;
+  if (!s) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = `🌙 Sleep: <strong>${fmtHours(s.asleepMin / 60)}</strong> · ${s.start} → ${s.end}` +
+    (s.score != null ? ` · score <strong>${s.score}</strong>` : '') +
+    `<span class="right">deep ${s.deepMin}m · REM ${s.remMin}m · awake ${s.awakeMin}m</span>`;
+}
+
+// Google values shown as placeholders — typing a value overrides them, and they're never saved
+function updateHealthPlaceholders(dateStr) {
+  const d = healthDay(dateStr);
+  const isToday = dateStr === todayStr();
+  document.getElementById('f-rp').placeholder = d.rhr != null ? `${d.rhr} · from Google` : 'e.g. 58';
+  document.getElementById('f-steps').placeholder = d.steps != null
+    ? (isToday ? `${fx(d.steps, 1)} so far` : `${fx(d.steps, 1)} · Google`) : 'e.g. 8.5';
+}
 
 function renderHistory() {
   const all = enrich(loadEntries());
@@ -2411,9 +2976,16 @@ function exportCSV() {
   const data = enrich(loadEntries());
   const headers = ['date', 'weight', 'weightedAvg', 'sevenDayAvg', 'delta', 'fastStart', 'fastEnd', 'fastDuration',
                    'steps', 'stepAvg', 'drinks', 'rollingUnits', 'rp', 'waist', 'bps', 'bpd',
-                   'gymSession', 'cardioMin', 'cardioKcal', 'notes'];
+                   'gymSession', 'cardioMin', 'cardioKcal', 'rpSource', 'stepsSource',
+                   'sleepStart', 'sleepEnd', 'sleepMin', 'sleepScore', 'zoneLoad', 'acwr', 'vo2Uth', 'vo2Hunt', 'notes'];
+  const F = computeFitness();
   const rows = data.map(e => {
-    const row = { ...e, gymSession: e.gym ? 1 : 0, cardioMin: e.gym ? e.gym.cardioMin : null, cardioKcal: e.gym ? e.gym.cardioKcal : null };
+    const f = (F && F.byDate[e.date]) || {};
+    const sl = f.sleep || {};
+    const row = { ...e, gymSession: e.gym ? 1 : 0, cardioMin: e.gym ? e.gym.cardioMin : null, cardioKcal: e.gym ? e.gym.cardioKcal : null,
+      rpSource: e.rp == null ? null : e.rpSrc || 'manual', stepsSource: e.steps == null ? null : e.stepsSrc || 'manual',
+      sleepStart: sl.start, sleepEnd: sl.end, sleepMin: sl.asleepMin, sleepScore: sl.score,
+      zoneLoad: f.load, acwr: f.acwr, vo2Uth: f.uth, vo2Hunt: f.hunt };
     return headers.map(h => {
       const v = row[h];
       if (v == null) return '';
@@ -2442,7 +3014,53 @@ function setSyncStatus(msg, type, title) {
   if (type === 'good') setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
 }
 
+function initHealthForm() {
+  const h = loadHealthSettings();
+  document.getElementById('h-repo').value   = h.repo || '';
+  document.getElementById('h-branch').value = h.branch || 'main';
+  document.getElementById('h-birth').value  = h.birthDate || '';
+  document.getElementById('h-sex').value    = h.sex || 'M';
+  document.getElementById('h-hrmax').value  = h.hrMax ?? '';
+  document.getElementById('h-uth').value    = h.uth ?? '';
+  document.getElementById('h-w-mod').value  = h.weights.MODERATE;
+  document.getElementById('h-w-vig').value  = h.weights.VIGOROUS;
+  document.getElementById('h-w-peak').value = h.weights.PEAK;
+}
+
+async function saveHealthSettings() {
+  const num = (id, dflt) => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : dflt; };
+  const D = HEALTH_DEFAULTS;
+  const h = {
+    repo:      document.getElementById('h-repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''),
+    branch:    document.getElementById('h-branch').value.trim() || 'main',
+    birthDate: document.getElementById('h-birth').value,
+    sex:       document.getElementById('h-sex').value,
+    hrMax:     num('h-hrmax', D.hrMax),
+    uth:       num('h-uth', D.uth),
+    weights: { MODERATE: num('h-w-mod', D.weights.MODERATE), VIGOROUS: num('h-w-vig', D.weights.VIGOROUS), PEAK: num('h-w-peak', D.weights.PEAK) },
+  };
+  writeJSON(HEALTH_SETTINGS_KEY, h);
+  initHealthForm();
+  const el = document.getElementById('health-status');
+  if (!h.repo) {
+    _health = null;
+    try { localStorage.removeItem(HEALTH_CACHE_KEY); } catch {}
+    el.className = 'status'; el.textContent = 'Saved — Google data turned off';
+    return;
+  }
+  if (!healthEnabled()) { el.className = 'status bad'; el.textContent = 'Enter the repo as owner/name, and set up the token above'; return; }
+  el.className = 'status'; el.textContent = 'Loading…';
+  await loadHealthAsync();
+  const H = loadHealth();
+  if (_healthError) { el.className = 'status bad'; el.textContent = '✗ ' + _healthError; return; }
+  const dates = Object.keys(H.days).sort();
+  el.className = 'status good';
+  el.textContent = `✓ Loaded ${dates.length} days (${fmtShort(dates[0])} – ${fmtShort(dates[dates.length - 1])})`;
+  refreshFormIfClean();
+}
+
 function initSettingsForm() {
+  initHealthForm();
   const s = loadSettings();
   document.getElementById('s-owner').value  = s.owner  || '';
   document.getElementById('s-repo').value   = s.repo   || '';
@@ -2493,6 +3111,7 @@ async function forcePull() {
     await rebaseOnRemote();
     _targets = normaliseTargets(await ghGet('targets.json'));
     writeJSON(TARGETS_KEY, _targets);
+    await loadHealthAsync();
     _lastPull = Date.now();
     const res = await flushPending();
     el.className = 'status ' + (res.ok ? 'good' : 'bad');
@@ -2571,6 +3190,7 @@ function bindEvents() {
   });
 
   document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+  document.getElementById('btn-save-health').addEventListener('click', saveHealthSettings);
   document.getElementById('btn-test-connection').addEventListener('click', testConnection);
   document.getElementById('btn-pull').addEventListener('click', forcePull);
   document.getElementById('btn-export-settings').addEventListener('click', exportCSV);
@@ -2600,7 +3220,7 @@ function bindEvents() {
     if (!isConfigured()) { refreshFormIfClean(); return; }
     await flushPending();
     if (Date.now() - _lastPull > 60000 && !_autosaveTimer) {
-      await Promise.all([loadEntriesAsync(), loadTargetsAsync()]);
+      await Promise.all([loadEntriesAsync(), loadTargetsAsync(), loadHealthAsync()]);
       refreshFormIfClean();
     }
   });
@@ -2613,7 +3233,7 @@ async function init() {
   renderStats();
   if (isConfigured()) {
     setSyncStatus('syncing…');
-    await Promise.all([loadEntriesAsync(), loadTargetsAsync()]);   // …then refresh from GitHub
+    await Promise.all([loadEntriesAsync(), loadTargetsAsync(), loadHealthAsync()]);   // …then refresh from GitHub
     if (document.getElementById('sync-status').textContent === 'syncing…') setSyncStatus('');
     refreshFormIfClean();
     flushPending();

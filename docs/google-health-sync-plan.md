@@ -1,6 +1,6 @@
 # Plan: Google Health → tracker sync
 
-Status: **planned, not started** (written 30 Nov 2026).
+Status (1 Dec 2026): **sync job built** in the separate private repo `mattreid12/health-sync`. It writes the raw API data to a growing `history.json` plus a rolling 14-day `health.json`, so the format differs from the simplified one below. **Tracker side built:** cardio fitness (Uth + HUNT), training load / acute:chronic ratio and sleep cards on the Charts page; Google values as form placeholders; settings in Settings → Google health data (browser-only). The rest of this document is the original plan, kept for reference.
 
 ## Goal
 
