@@ -726,7 +726,7 @@
     <div class="chart-wrap"><canvas id="sleep-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
     <div class="sub-title">Sleep score</div>
     <div class="chart-wrap"><canvas id="sleep-score-canvas" class="h150"></canvas><div class="chart-tip"></div></div>
-    <div class="chart-note">Score out of 100: duration 50 (full marks at 7h 30m asleep) + deep &amp; REM 30 (full marks at 40% of sleep) + efficiency 20 (asleep ÷ asleep + awake). Split nights are combined.</div>
+    <div class="chart-note">Score out of 100, tuned to match the Fitbit/Google app: duration 60 (full marks at 8h asleep) + deep &amp; REM 25 (scaled by their share of sleep) + efficiency 15 (zero at 80% or less of time in bed asleep, full at 100%). Lines mark Excellent 90+, Good 80–89, Fair 60–79, Poor below 60. Split nights are combined.</div>
   </div>
 
   <div class="card">
@@ -1258,7 +1258,17 @@ const HEALTH_DEFAULTS = {
   repo: '', branch: 'main', birthDate: '', sex: 'M', hrMax: 195, uth: 15.3,
   weights: { MODERATE: 1.0, VIGOROUS: 2.0, PEAK: 3.5 },
 };
-const SLEEP_TARGET_MIN = 450;   // 7h 30m
+// Sleep score, fitted to the Fitbit/Google app's scores (Nov–Dec 2026): within ~2 points on average
+const SLEEP = {
+  targetMin: 480,      // duration: full marks at 8h asleep
+  durationPts: 60,
+  restorePts: 25,      // deep + REM share of sleep, full marks at 70% (so it scales almost linearly)
+  restoreTarget: 0.70,
+  effPts: 15,          // asleep ÷ (asleep + awake): 0 at 80% or below, full marks at 100%
+  effFloor: 0.80,
+};
+const SLEEP_BANDS = [[90, 'Excellent', 'good'], [80, 'Good', 'good'], [60, 'Fair', 'warn'], [0, 'Poor', 'bad']];
+function sleepBand(score) { return score == null ? null : SLEEP_BANDS.find(([min]) => score >= min); }
 
 function loadHealthSettings() {
   const s = readJSON(HEALTH_SETTINGS_KEY, {});
@@ -1342,9 +1352,10 @@ function sleepByWakeDate(file) {
 
 function sleepScore(asleep, deepRem, awake) {
   if (!(asleep > 0)) return null;
-  const duration    = Math.min(50, asleep / SLEEP_TARGET_MIN * 50);
-  const restorative = Math.min(30, deepRem / asleep / 0.40 * 30);
-  const efficiency  = Math.min(20, asleep / (asleep + awake) * 20);
+  const eff = asleep / (asleep + awake);
+  const duration    = SLEEP.durationPts * Math.min(1, asleep / SLEEP.targetMin);
+  const restorative = SLEEP.restorePts * Math.min(1, deepRem / asleep / SLEEP.restoreTarget);
+  const efficiency  = SLEEP.effPts * Math.max(0, Math.min(1, (eff - SLEEP.effFloor) / (1 - SLEEP.effFloor)));
   return Math.round(duration + restorative + efficiency);
 }
 
@@ -2715,27 +2726,30 @@ function drawSleep(rows, byX, xMin, xMax) {
   const avg = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
   const avgMin = avg(wk.map(r => r.sleep.asleepMin));
   const avgScore = avg(wk.map(r => r.sleep.score).filter(v => v != null));
-  const cls = v => v == null ? '' : v >= 80 ? 'good' : v >= 65 ? 'warn' : 'bad';
+  const cls = v => { const b = sleepBand(v); return b ? b[2] : ''; };
+  const lastBand = last && sleepBand(last.sleep.score);
   document.getElementById('sleep-stats').innerHTML = `
-    <div><div class="v ${cls(last && last.sleep.score)}">${last ? last.sleep.score ?? '—' : '—'}</div><div class="l">${last ? 'Score · ' + fmtShort(last.date) : 'Last night'}</div></div>
+    <div><div class="v ${cls(last && last.sleep.score)}">${last ? last.sleep.score ?? '—' : '—'}</div><div class="l">${last ? (lastBand ? lastBand[1] + ' · ' : '') + fmtShort(last.date) : 'Last night'}</div></div>
     <div><div class="v">${last ? fmtHours(last.sleep.asleepMin / 60) : '—'}</div><div class="l">${last ? `Asleep · ${last.sleep.start} → ${last.sleep.end}` : 'Asleep'}</div></div>
-    <div><div class="v ${cls(avgScore)}">${avgScore != null ? Math.round(avgScore) : '—'} <small>${avgMin != null ? fmtHours(avgMin / 60) : ''}</small></div><div class="l">7-night average</div></div>`;
+    <div><div class="v ${cls(avgScore != null ? Math.round(avgScore) : null)}">${avgScore != null ? Math.round(avgScore) : '—'} <small>${avgMin != null ? fmtHours(avgMin / 60) : ''}</small></div><div class="l">7-night average</div></div>`;
   if (!nights.length) { clearChart('sleep-canvas', 'No sleep data in this range'); clearChart('sleep-score-canvas', ''); return; }
   const tip = x => {
     const r = byX[x]; if (!r || !r.sleep) return null;
     const s = r.sleep;
-    return `<b>${fmtDate(r.date)}</b>` + tipRow('Score', s.score) + tipRow('In bed', `${s.start} → ${s.end}`) +
+    const b = sleepBand(s.score);
+    return `<b>${fmtDate(r.date)}</b>` + tipRow('Score', s.score != null ? `${s.score}${b ? ' · ' + b[1] : ''}` : null) + tipRow('In bed', `${s.start} → ${s.end}`) +
       tipRow('Asleep', fmtHours(s.asleepMin / 60)) + tipRow('Deep', s.deepMin + ' min') + tipRow('REM', s.remMin + ' min') +
       tipRow('Awake', s.awakeMin + ' min') + (s.segments > 1 ? tipRow('Segments', s.segments) : '');
   };
   renderChart('sleep-canvas', {
     xMin, xMax, xPad: 0.6, zeroBase: true, yMin: 0, yDec: 0,
-    thresholds: [{ y: SLEEP_TARGET_MIN / 60, color: css('--c-threshold') }],
+    thresholds: [{ y: SLEEP.targetMin / 60, color: css('--c-threshold') }],
     series: [{ type: 'bar', points: nights.map(r => ({ x: r.x, y: r.sleep.asleepMin / 60 })), color: css('--c-sleep'), barWidth: 0.65 }],
     tooltip: tip,
   });
   renderChart('sleep-score-canvas', {
     xMin, xMax, xPad: 0.6, yDec: 0, yMax: 100, yCap: 100,
+    thresholds: [{ y: 90, color: css('--c-gym') }, { y: 80, color: css('--c-threshold') }, { y: 60, color: css('--c-target') }],
     series: [{ points: nights.map(r => ({ x: r.x, y: r.sleep.score })), color: css('--c-sleep-score'), width: 2, dots: true, maxGap: 2 }],
     tooltip: tip,
   });
@@ -2748,7 +2762,7 @@ function updateSleepDisplay(dateStr) {
   if (!s) { el.style.display = 'none'; return; }
   el.style.display = '';
   el.innerHTML = `🌙 Sleep: <strong>${fmtHours(s.asleepMin / 60)}</strong> · ${s.start} → ${s.end}` +
-    (s.score != null ? ` · score <strong>${s.score}</strong>` : '') +
+    (s.score != null ? ` · score <strong>${s.score}</strong>${sleepBand(s.score) ? ' (' + sleepBand(s.score)[1].toLowerCase() + ')' : ''}` : '') +
     `<span class="right">deep ${s.deepMin}m · REM ${s.remMin}m · awake ${s.awakeMin}m</span>`;
 }
 
