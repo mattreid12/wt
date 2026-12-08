@@ -8,6 +8,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#fafbf8">
+<script>
+  // Set the colour mode before the page paints: Light, Dark or System (default), remembered on this device.
+  (function () {
+    var t = 'system';
+    try { t = localStorage.getItem('wt26_theme') || 'system'; } catch (e) {}
+    var dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=Sora:wght@300;400;600;700&display=swap">
@@ -18,7 +27,7 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* Personal · Slate & Lichen v1 (design system, "In apps"), light only */
+  /* Personal · Slate & Lichen v1 (design system, "In apps"). Light here; dark below. */
   :root {
     color-scheme: light;
     /* palette */
@@ -47,7 +56,7 @@
     --border: var(--pale);
     --text: var(--ink);
     --muted: #5a6068;
-    --accent: var(--slate);
+    --accent: var(--btn);
     --accent-hover: var(--slate-hover);
     --green: var(--lichen-deep);  /* good */
     --red: var(--danger);         /* bad */
@@ -58,6 +67,14 @@
     --drink-bg: var(--warning-tint); --drink-text: var(--warning-text);
     --today-bg: rgba(224, 229, 212, 0.55);
     --danger-border: var(--danger); --danger-hover: #fbeceb;
+    --slate-edge: var(--slate);   /* the slate block's edge: invisible in light */
+    --btn: var(--slate); --btn-text: var(--surface); --btn-hover: var(--slate-hover);
+    --btn2-border: var(--powder); --btn2-text: var(--slate);
+    --hover-bg: var(--pale);
+    --nav-active-bg: var(--pale); --nav-active-text: var(--slate); --nav-active-bar: transparent;
+    --focus: var(--lichen-deep);
+    --placeholder: #7b8188;
+    --shadow: rgba(0, 0, 0, 0.12);
 
     /* charts: slate = the main measure, powder = raw daily values,
        muted dashes = plans and targets, lichen-deep = the one highlight */
@@ -94,6 +111,44 @@
     --c-sleep-score: var(--c-main);
   }
 
+  /* Dark (design system "Dark mode"): grounds and text flip; slate, pale, powder, mist and lichen stay. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #1b2530;
+    --surface: #243142;
+    --border: #34465a;
+    --control: #7d8f9e;
+    --ink: #eef0ec;
+    --ink-2: #b7c2cb;
+    --muted: #9aa6b0;
+    --lichen-deep: #a7b34a;       /* plain lichen reads as text on dark */
+    --danger: #f28b82;
+    --warning: #e8a94a;
+    --warning-text: #e8a94a;
+    --warning-tint: #3a3222;
+    --slate-edge: #62809e;
+    --btn: var(--powder); --btn-text: #1e2329; --btn-hover: var(--mist);
+    --btn2-border: #62809e; --btn2-text: var(--ink);
+    --hover-bg: #2c3b4d;
+    --nav-active-bg: transparent; --nav-active-text: var(--ink); --nav-active-bar: var(--lichen);
+    --placeholder: #8a96a1;
+    --shadow: rgba(0, 0, 0, 0.45);
+    --pill-bg: #2c3a2c; --pill-text: var(--ink);
+    --gym-bg: #2c3a2c; --gym-text: var(--ink);
+    --today-bg: rgba(169, 188, 199, 0.08);
+    --danger-hover: #3d2a2e;
+
+    --c-grid: #34465a;
+    --c-axis: #9aa6b0;
+    --c-mark: #62809e;
+    --c-main: #a9bcc7;
+    --c-plan: #9aa6b0;
+    --c-highlight: #a7b34a;
+    --c-danger: #f28b82;
+    --c-band-above: rgba(242, 139, 130, 0.16);
+    --c-band-below: rgba(167, 179, 74, 0.18);
+  }
+
   body {
     font-family: var(--font-text);
     font-size: 15px;
@@ -104,7 +159,7 @@
   }
   a { color: var(--lichen-deep); }
   code { font-size: 13px; }
-  :focus-visible { outline: 2px solid var(--slate); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* ── Header & nav ── */
   header {
@@ -137,8 +192,8 @@
     gap: 0.35rem;
   }
   nav button svg { width: 15px; height: 15px; flex-shrink: 0; }
-  nav button:hover { background: var(--bg); color: var(--text); }
-  nav button.active { background: var(--pale); font-weight: 600; color: var(--slate); }
+  nav button:hover { background: var(--hover-bg); color: var(--text); }
+  nav button.active { background: var(--nav-active-bg); font-weight: 600; color: var(--nav-active-text); box-shadow: inset 0 -2px 0 var(--nav-active-bar); }
   #sync-status { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .page { display: none; max-width: 860px; margin: 0 auto; padding: 1.5rem; }
@@ -174,13 +229,13 @@
 
   /* ── Headline ── */
   /* the screen's one slate block */
-  #headline-card { background: var(--slate); border-color: var(--slate); color: var(--paper); }
+  #headline-card { background: var(--slate); border: 2px solid var(--slate-edge); color: #eef0ec; }
   .headline { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
   .headline-main .label { font-size: 11px; color: var(--powder); font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; }
   .headline-main .big { font-family: var(--font-display); font-size: 40px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
   .headline-main .big small { font-family: var(--font-text); font-size: 15px; font-weight: 400; color: var(--mist); letter-spacing: 0; }
   .headline-points { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 0.25rem; font-size: 13px; color: var(--mist); }
-  .headline-points strong { color: var(--paper); }
+  .headline-points strong { color: #eef0ec; }
   .headline-points .good { color: #c9d27a; }  /* light lichen, 5.8:1 on slate */
   .headline-points .warn { color: #f2c879; }  /* 5.9:1 */
   .headline-points .bad  { color: #ffb3a6; }  /* 5.4:1 */
@@ -226,8 +281,8 @@
     background: var(--surface);
     width: 100%;
   }
-  input:focus, select:focus, textarea:focus { outline: 2px solid var(--slate); outline-offset: -1px; border-color: var(--slate); }
-  input::placeholder, textarea::placeholder { color: #7b8188; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: var(--focus); }
+  input::placeholder, textarea::placeholder { color: var(--placeholder); }
   textarea { resize: vertical; min-height: 64px; }
 
   .section-sep {
@@ -277,10 +332,10 @@
     color: var(--text);
     white-space: nowrap;
   }
-  .btn-primary { background: var(--slate); color: var(--surface); }
-  .btn-primary:hover { background: var(--slate-hover); }
-  .btn-ghost { background: var(--surface); border: 1px solid var(--powder); color: var(--slate); }
-  .btn-ghost:hover { background: var(--pale); }
+  .btn-primary { background: var(--btn); color: var(--btn-text); }
+  .btn-primary:hover { background: var(--btn-hover); }
+  .btn-ghost { background: var(--surface); border: 1px solid var(--btn2-border); color: var(--btn2-text); }
+  .btn-ghost:hover { background: var(--hover-bg); }
   .btn-danger { background: transparent; border: 1px solid var(--danger-border); color: var(--red); }
   .btn-danger:hover { background: var(--danger-hover); }
   .btn-sm { font-size: 13px; padding: 0.3rem 0.75rem; }
@@ -328,7 +383,7 @@
     padding: 0.45rem 0.65rem;
     font-size: 13px;
     line-height: 1.5;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    box-shadow: 0 4px 14px var(--shadow);
     white-space: nowrap;
     z-index: 5;
   }
@@ -360,7 +415,7 @@
     color: var(--muted);
   }
   .seg button:last-child { border-right: none; }
-  .seg button.active { background: var(--slate); color: var(--surface); }
+  .seg button.active { background: var(--btn); color: var(--btn-text); }
   .seg-label { font-size: 13px; color: var(--muted); margin-right: 0.35rem; }
   .chart-controls { display: flex; gap: 0.5rem 1rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
   .chart-note { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
@@ -369,13 +424,13 @@
     font-size: 13px;
     padding: 0.2rem 0.65rem;
     border-radius: 0;
-    border: 1px solid var(--powder);
+    border: 1px solid var(--btn2-border);
     background: var(--surface);
     color: var(--muted);
     cursor: pointer;
     font-family: inherit;
   }
-  .chip.active { background: var(--slate); color: var(--surface); border-color: var(--slate); }
+  .chip.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
   .sub-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); margin: 1.25rem 0 0.4rem; }
   .mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; margin-bottom: 0.5rem; }
   .mini-stats div { background: var(--bg); border-radius: 0; padding: 0.55rem 0.75rem; }
@@ -439,7 +494,7 @@
     border-radius: 0;
     font-family: inherit;
   }
-  .edit-btn:hover { background: var(--pale); color: var(--slate); }
+  .edit-btn:hover { background: var(--hover-bg); color: var(--btn2-text); }
   .edit-btn.del:hover { color: var(--red); }
 
   .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
@@ -486,7 +541,7 @@
       justify-content: center;
     }
     nav button svg { width: 20px; height: 20px; }
-    nav button.active { background: none; color: var(--slate); }
+    nav button.active { background: none; color: var(--nav-active-text); box-shadow: inset 0 2px 0 var(--nav-active-bar); }
     nav button.active svg { stroke-width: 2.4; }
     body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
     .page { padding: 1rem 0.75rem; }
@@ -842,6 +897,16 @@
 <div id="page-settings" class="page">
 
   <div class="card">
+    <div class="card-title">Appearance</div>
+    <div class="seg" id="theme-seg" role="group" aria-label="Colour mode">
+      <button type="button" data-theme-choice="light">Light</button>
+      <button type="button" data-theme-choice="dark">Dark</button>
+      <button type="button" data-theme-choice="system">System</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-top:0.6rem;">System follows your phone or computer's setting. Saved on this device only.</p>
+  </div>
+
+  <div class="card">
     <div class="card-title">GitHub storage</div>
     <p style="font-size:13px;color:var(--muted);margin-bottom:1rem;line-height:1.7;">
       Your data is stored as JSON files (<code>data.json</code>, <code>targets.json</code>) in a GitHub repository,
@@ -1035,6 +1100,28 @@ function loadPrefs() { return { autosave: false, trend: 28, lift: null, ...readJ
 function setPref(k, v) { const p = loadPrefs(); p[k] = v; writeJSON(PREFS_KEY, p); }
 
 // ── Settings (always localStorage — credentials stay local) ──
+// ── Colour mode ──
+const THEME_KEY = 'wt26_theme';
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function themeChoice() { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; } }
+function applyTheme() {
+  const t = themeChoice();
+  const dark = t === 'dark' || (t === 'system' && darkQuery.matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', css('--surface'));
+  document.querySelectorAll('#theme-seg button').forEach(b => {
+    const on = b.dataset.themeChoice === t;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  if (currentPage === 'chart') renderCharts();
+}
+function setTheme(t) {
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  applyTheme();
+}
+
 function loadSettings() { return readJSON(SETTINGS_KEY, {}); }
 function persistSettings(s) { writeJSON(SETTINGS_KEY, s); }
 function isConfigured() { const s = loadSettings(); return !!(s.pat && s.owner && s.repo); }
@@ -3203,7 +3290,9 @@ function bindEvents() {
   // Redraw charts on resize and on light/dark switch
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (currentPage === 'chart') renderCharts(); }, 120); });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (currentPage === 'chart') renderCharts(); });
+  darkQuery.addEventListener('change', applyTheme);
+  document.querySelectorAll('#theme-seg button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeChoice)));
+  applyTheme();
 
   // Don't lose an auto-save that's waiting when the page is hidden/closed
   const saveNow = () => {
