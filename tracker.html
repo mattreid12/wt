@@ -71,6 +71,7 @@
     --btn: var(--slate); --btn-text: var(--surface); --btn-hover: var(--slate-hover);
     --btn2-border: var(--powder); --btn2-text: var(--slate);
     --hover-bg: var(--pale);
+    --good-tint: var(--pale);     /* behind good news */
     --nav-active-bg: var(--pale); --nav-active-text: var(--slate); --nav-active-bar: transparent;
     --focus: var(--lichen-deep);
     --placeholder: #7b8188;
@@ -130,6 +131,7 @@
     --btn: var(--powder); --btn-text: #1e2329; --btn-hover: var(--mist);
     --btn2-border: #62809e; --btn2-text: var(--ink);
     --hover-bg: #2c3b4d;
+    --good-tint: #2c3a2c;
     --nav-active-bg: transparent; --nav-active-text: var(--ink); --nav-active-bar: var(--lichen);
     --placeholder: #8a96a1;
     --shadow: rgba(0, 0, 0, 0.45);
@@ -265,6 +267,7 @@
   .stat-box .label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2px; }
   .stat-box .value { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
   .stat-box .sub { font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .stat-box.good { background: var(--good-tint); }
   .stat-box.good .value { color: var(--green); }
   .stat-box.warn .value { color: var(--amber); }
   .stat-box.bad  .value { color: var(--red); }
