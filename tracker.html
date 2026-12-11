@@ -252,7 +252,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 0;
-    padding: 0.9rem 1rem;
+    padding: 0.9rem 0.6rem;
     text-align: center;
   }
   .stat-box .label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2px; }
@@ -2129,9 +2129,15 @@ function renderStats() {
   const avgClass = avgGap == null ? '' : avgGap <= 0 ? 'good' : avgGap <= 1 ? 'warn' : 'bad';
   const units = last.rollingUnits;
   const unitsClass = units <= tgt.units * 0.67 ? 'good' : units <= tgt.units ? 'warn' : 'bad';
-  const fast = last.fastDuration;
+  // Fast and steps: daily average over the last 7 complete days. Today is left out,
+  // because its fast and step count aren't final until late in the day.
+  const endX = last.date === todayStr() ? last.x - 1 : last.x;
+  const week = entries.filter(e => e.x <= endX && e.x > endX - 7);
+  const avgOf = vals => vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const fast = avgOf(week.filter(e => e.fastDuration != null).map(e => e.fastDuration));
+  const steps = avgOf(week.filter(e => e.steps != null).map(e => e.steps));
   const fastClass = fast == null ? '' : fast >= tgt.fast ? 'good' : fast >= tgt.fast - 2 ? 'warn' : 'bad';
-  const stepsClass = last.steps == null ? '' : last.steps >= tgt.steps ? 'good' : last.steps >= tgt.steps * 0.7 ? 'warn' : 'bad';
+  const stepsClass = steps == null ? '' : steps >= tgt.steps ? 'good' : steps >= tgt.steps * 0.7 ? 'warn' : 'bad';
   const rpClass = last.rp == null || tgt.rp == null ? '' : last.rp <= tgt.rp ? 'good' : last.rp <= tgt.rp + 5 ? 'warn' : 'bad';
 
   strip.innerHTML = `
@@ -2146,14 +2152,14 @@ function renderStats() {
       <div class="sub">plan ${fx(target, 1)} kg</div>
     </div>
     <div class="stat-box ${fastClass}">
-      <div class="label">Fast</div>
+      <div class="label">7d avg fast</div>
       <div class="value">${fast != null ? fx(fast, 1) + 'h' : '—'}</div>
-      <div class="sub">${fast != null ? last.prevFastEnd + ' → ' + last.fastStart : 'target ' + tgt.fast + 'h'}</div>
+      <div class="sub">target ${tgt.fast}h</div>
     </div>
     <div class="stat-box ${stepsClass}">
-      <div class="label">Steps (k)</div>
-      <div class="value">${fx(last.steps, 1)}</div>
-      <div class="sub">${last.stepsSrc === 'google' ? 'from Google · ' : ''}target ${tgt.steps}k</div>
+      <div class="label">7d avg steps</div>
+      <div class="value">${steps != null ? fx(steps, 1) + 'k' : '—'}</div>
+      <div class="sub">target ${tgt.steps}k</div>
     </div>
     <div class="stat-box ${unitsClass}">
       <div class="label">Units (7d)</div>
