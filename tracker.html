@@ -218,6 +218,13 @@
   .card-title .aside { font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 13px; margin-left: 0.5rem; color: var(--muted); }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
   .card-head .card-title { margin-bottom: 0; }
+  .date-heading {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: none; border: 1px solid transparent; padding: 4px 6px; min-height: 32px; cursor: pointer;
+    font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  }
+  .date-heading:hover { background: var(--hover-bg); }
+  .date-heading svg { width: 14px; height: 14px; flex-shrink: 0; }
   .day-nav-btn {
     padding: 2px 10px;
     font-size: 16px;
@@ -611,7 +618,10 @@
   <div class="card">
     <div class="card-title" style="display:flex;align-items:center;gap:8px;">
       <button class="btn btn-ghost day-nav-btn" id="btn-prev-day" title="Previous day">&#8592;</button>
-      <span id="form-heading" style="flex:1;text-align:center;">Log today</span>
+      <button type="button" class="date-heading" id="btn-pick-date" title="Pick a date">
+        <span id="form-heading">Log today</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+      </button>
       <button class="btn btn-ghost day-nav-btn" id="btn-next-day" title="Next day">&#8594;</button>
     </div>
 
@@ -1905,6 +1915,11 @@ function initForm() {
     await loadDate(d, { fromDateInput: true });
   });
 
+  document.getElementById('btn-pick-date').addEventListener('click', () => {
+    const input = document.getElementById('f-date');
+    input.max = todayStr();
+    try { input.showPicker(); } catch (e) { input.focus(); }
+  });
   document.getElementById('btn-prev-day').addEventListener('click', () => navigateDay(-1));
   document.getElementById('btn-next-day').addEventListener('click', () => navigateDay(1));
   document.getElementById('btn-save').addEventListener('click', () => saveEntry());
@@ -2000,6 +2015,7 @@ function updateFormHeading(dateStr) {
   document.getElementById('form-heading').textContent =
     isToday ? (exists ? 'Today — ' + fmtDate(dateStr) : 'Log today') : (exists ? 'Edit — ' : 'Log — ') + fmtDate(dateStr);
   document.getElementById('btn-next-day').style.visibility = isToday ? 'hidden' : 'visible';
+  document.getElementById('f-date').max = todayStr();
   document.getElementById('btn-delete').style.display = exists ? '' : 'none';
 }
 
