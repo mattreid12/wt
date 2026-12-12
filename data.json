@@ -960,5 +960,18 @@
     "bps": null,
     "bpd": null,
     "notes": null
+  },
+  {
+    "date": "2026-12-12",
+    "weight": null,
+    "steps": null,
+    "drinks": 0,
+    "fastStart": "11:15",
+    "fastEnd": null,
+    "rp": null,
+    "waist": null,
+    "bps": null,
+    "bpd": null,
+    "notes": null
   }
 ]
