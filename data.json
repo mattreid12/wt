@@ -1018,12 +1018,12 @@
     "weight": 85.9,
     "steps": null,
     "drinks": 0,
-    "fastStart": null,
-    "fastEnd": null,
+    "fastStart": "14:30",
+    "fastEnd": "20:30",
     "rp": null,
     "waist": null,
     "bps": null,
     "bpd": null,
-    "notes": null
+    "notes": "Kids football"
   }
 ]
